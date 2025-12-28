@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { Card } from '@/components/ui/card';
@@ -21,76 +21,139 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Search, Filter } from 'lucide-react';
+import { Search, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+
+// Stock thresholds
+const LOW_STOCK_THRESHOLD = 20;
+const OUT_OF_STOCK_THRESHOLD = 0;
 
 interface InventoryItem {
   id: string;
   name: string;
   sku: string;
   vendor: string;
-  category: string;
+  vendorId: string | null;
   currentStock: number;
   forecastedSales: number;
   stockStatus: 'in-stock' | 'low-stock' | 'out-of-stock';
+}
+
+interface Supplier {
+  id: string;
+  name: string;
 }
 
 export default function InventoryPageClient() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [vendorFilter, setVendorFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState('all');
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    // TODO: Fetch from Supabase
-    // Mock data for now
-    setInventory([
-      {
-        id: '1',
-        name: 'Brand-Name Milk',
-        sku: 'MILK-001',
-        vendor: 'Dairy Supplier Co',
-        category: 'Dairy',
-        currentStock: 15,
-        forecastedSales: 120,
-        stockStatus: 'low-stock',
-      },
-      {
-        id: '2',
-        name: 'Organic Eggs',
-        sku: 'EGG-002',
-        vendor: 'Farm Fresh',
-        category: 'Dairy',
-        currentStock: 24,
-        forecastedSales: 95,
-        stockStatus: 'in-stock',
-      },
-      {
-        id: '3',
-        name: 'Whole Wheat Bread',
-        sku: 'BREAD-003',
-        vendor: 'Bakery Supplies',
-        category: 'Bakery',
-        currentStock: 12,
-        forecastedSales: 85,
-        stockStatus: 'low-stock',
-      },
-    ]);
-    setLoading(false);
+  const fetchInventory = useCallback(async () => {
+    setLoading(true);
+    try {
+      const supabase = createClient();
+      
+      // Fetch inventory items with supplier names
+      const { data: items, error: itemsError } = await supabase
+        .from('inventory_items')
+        .select(`
+          id,
+          sku,
+          name,
+          current_stock,
+          supplier_id,
+          suppliers (
+            id,
+            name
+          )
+        `)
+        .order('name');
+
+      if (itemsError) {
+        console.error('Error fetching inventory:', itemsError);
+        return;
+      }
+
+      // Fetch suppliers for filter dropdown
+      const { data: suppliersData, error: suppliersError } = await supabase
+        .from('suppliers')
+        .select('id, name')
+        .order('name');
+
+      if (suppliersError) {
+        console.error('Error fetching suppliers:', suppliersError);
+      } else {
+        setSuppliers(suppliersData || []);
+      }
+
+      // Fetch forecasts for each item
+      const { data: forecasts } = await supabase
+        .from('forecasts')
+        .select('sku, forecast_quantity')
+        .order('created_at', { ascending: false });
+
+      // Create a map of latest forecasts by SKU
+      const forecastMap = new Map<string, number>();
+      forecasts?.forEach(f => {
+        if (!forecastMap.has(f.sku)) {
+          forecastMap.set(f.sku, f.forecast_quantity);
+        }
+      });
+
+      // Transform data - Supabase returns suppliers as array from join
+      const transformedItems: InventoryItem[] = (items || []).map((item) => {
+        // Handle suppliers - can be array or single object depending on query
+        const supplierData = Array.isArray(item.suppliers) 
+          ? item.suppliers[0] 
+          : item.suppliers;
+        const currentStock = item.current_stock || 0;
+        let stockStatus: 'in-stock' | 'low-stock' | 'out-of-stock' = 'in-stock';
+        
+        if (currentStock <= OUT_OF_STOCK_THRESHOLD) {
+          stockStatus = 'out-of-stock';
+        } else if (currentStock < LOW_STOCK_THRESHOLD) {
+          stockStatus = 'low-stock';
+        }
+
+        return {
+          id: item.id,
+          name: item.name,
+          sku: item.sku,
+          vendor: supplierData?.name || 'Unassigned',
+          vendorId: item.supplier_id,
+          currentStock,
+          forecastedSales: forecastMap.get(item.sku) || 0,
+          stockStatus,
+        };
+      });
+
+      setInventory(transformedItems);
+    } catch (error) {
+      console.error('Error loading inventory:', error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchInventory();
+  }, [fetchInventory]);
 
   const filteredInventory = inventory.filter((item) => {
     const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          item.sku.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesVendor = vendorFilter === 'all' || item.vendor === vendorFilter;
-    const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter;
+    const matchesVendor = vendorFilter === 'all' || item.vendorId === vendorFilter || 
+                         (vendorFilter === 'unassigned' && !item.vendorId);
     const matchesStock = stockFilter === 'all' || item.stockStatus === stockFilter;
     
-    return matchesSearch && matchesVendor && matchesCategory && matchesStock;
+    return matchesSearch && matchesVendor && matchesStock;
   });
 
   const getStockBadge = (status: string) => {
@@ -141,22 +204,12 @@ export default function InventoryPageClient() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Vendors</SelectItem>
-                    <SelectItem value="Dairy Supplier Co">Dairy Supplier Co</SelectItem>
-                    <SelectItem value="Farm Fresh">Farm Fresh</SelectItem>
-                    <SelectItem value="Bakery Supplies">Bakery Supplies</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                {/* Category Filter */}
-                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="All Categories" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Categories</SelectItem>
-                    <SelectItem value="Dairy">Dairy</SelectItem>
-                    <SelectItem value="Bakery">Bakery</SelectItem>
-                    <SelectItem value="Produce">Produce</SelectItem>
+                    <SelectItem value="unassigned">Unassigned</SelectItem>
+                    {suppliers.map((supplier) => (
+                      <SelectItem key={supplier.id} value={supplier.id}>
+                        {supplier.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
 
@@ -172,6 +225,16 @@ export default function InventoryPageClient() {
                     <SelectItem value="out-of-stock">Out of Stock</SelectItem>
                   </SelectContent>
                 </Select>
+
+                {/* Refresh Button */}
+                <Button 
+                  variant="outline" 
+                  onClick={fetchInventory}
+                  disabled={loading}
+                >
+                  <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                  Refresh
+                </Button>
               </div>
             </Card>
 
@@ -181,15 +244,14 @@ export default function InventoryPageClient() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Product Name</TableHead>
-                      <TableHead>SKU</TableHead>
-                      <TableHead>Assigned Vendor</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead className="text-right">Current Stock</TableHead>
-                      <TableHead className="text-right">30-Day Forecast</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Action</TableHead>
-                    </TableRow>
+                        <TableHead>Product Name</TableHead>
+                        <TableHead>SKU</TableHead>
+                        <TableHead>Assigned Vendor</TableHead>
+                        <TableHead className="text-right">Current Stock</TableHead>
+                        <TableHead className="text-right">7-Day Forecast</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Action</TableHead>
+                      </TableRow>
                   </TableHeader>
                   <TableBody>
                     {loading ? (
@@ -200,8 +262,10 @@ export default function InventoryPageClient() {
                       </TableRow>
                     ) : filteredInventory.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8 text-slate-500">
-                          No items found
+                        <TableCell colSpan={7} className="text-center py-8 text-slate-500">
+                          {inventory.length === 0 
+                            ? 'No inventory items yet. Import data or add items to get started.'
+                            : 'No items found matching your filters.'}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -210,9 +274,8 @@ export default function InventoryPageClient() {
                           <TableCell className="font-semibold text-gray-900">{item.name}</TableCell>
                           <TableCell className="text-gray-700 font-medium">{item.sku}</TableCell>
                           <TableCell className="text-gray-700">{item.vendor}</TableCell>
-                          <TableCell className="text-gray-700">{item.category}</TableCell>
                           <TableCell className="text-right font-semibold text-gray-900">{item.currentStock}</TableCell>
-                          <TableCell className="text-right font-semibold text-gray-900">{item.forecastedSales}</TableCell>
+                          <TableCell className="text-right font-semibold text-gray-900">{item.forecastedSales || '-'}</TableCell>
                           <TableCell>{getStockBadge(item.stockStatus)}</TableCell>
                           <TableCell>
                             <Button

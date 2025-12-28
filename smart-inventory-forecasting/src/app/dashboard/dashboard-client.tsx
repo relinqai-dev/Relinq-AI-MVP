@@ -31,13 +31,12 @@ export default function DashboardClient() {
     stockoutDate: string;
     recommendedQty: number;
   }>>([]);
-  const [topMovers] = useState([
-    { name: 'Vegan Cheese', forecast: 245 },
-    { name: 'Oat Milk', forecast: 198 },
-    { name: 'Kombucha', forecast: 176 },
-    { name: 'Almond Butter', forecast: 154 },
-    { name: 'Protein Bars', forecast: 142 },
-  ]);
+  const [topMovers, setTopMovers] = useState<Array<{ name: string; forecast: number }>>([]);
+  const [dataHealth, setDataHealth] = useState({
+    catalogStatus: 0,
+    duplicateItems: 0,
+    itemsMissingVendor: 0,
+  });
   const [dataLoading, setDataLoading] = useState(true);
 
   useEffect(() => {
@@ -107,6 +106,38 @@ export default function DashboardClient() {
             setInsights(formattedInsights);
           }
         }
+
+        // Step 3: Fetch data health metrics for DataHealthCard
+        const cleanupResponse = await fetch('/api/data-cleanup?action=report');
+        const cleanupData = await cleanupResponse.json();
+        
+        if (cleanupData.success && cleanupData.data) {
+          const report = cleanupData.data;
+          const totalItems = report.total_issues + 100; // Approximate total catalog items
+          const cleanItems = totalItems - report.total_issues;
+          const catalogStatus = totalItems > 0 ? Math.round((cleanItems / totalItems) * 100) : 100;
+          
+          setDataHealth({
+            catalogStatus,
+            duplicateItems: report.issues_by_type?.duplicate || 0,
+            itemsMissingVendor: report.issues_by_type?.missing_supplier || 0,
+          });
+        }
+
+        // Step 4: Fetch top movers from sales data
+        const salesResponse = await fetch('/api/dashboard/sales-metrics');
+        const salesData = await salesResponse.json();
+        
+        if (salesData.success && salesData.data?.top_selling_items) {
+          const topMoversData = salesData.data.top_selling_items.map((item: {
+            name: string;
+            quantity_sold: number;
+          }) => ({
+            name: item.name,
+            forecast: item.quantity_sold,
+          }));
+          setTopMovers(topMoversData);
+        }
       } catch (error) {
         console.error('Error fetching dashboard data:', error);
       } finally {
@@ -166,9 +197,9 @@ export default function DashboardClient() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <TopMovers items={topMovers} />
               <DataHealthCard 
-                catalogStatus={98}
-                duplicateItems={120}
-                itemsMissingVendor={45}
+                catalogStatus={dataHealth.catalogStatus}
+                duplicateItems={dataHealth.duplicateItems}
+                itemsMissingVendor={dataHealth.itemsMissingVendor}
               />
             </div>
 
