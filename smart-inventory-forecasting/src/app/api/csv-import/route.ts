@@ -44,6 +44,21 @@ interface ValidatedRowData {
   lead_time_days?: number
   unit_cost?: number
   user_id?: string
+  store_id?: string
+  category_id?: string
+  barcode?: string
+  description?: string
+  brand?: string
+  unit_of_measure?: string
+  reorder_point?: number
+  reorder_quantity?: number
+  max_stock?: number
+  selling_price?: number
+  tax_exempt?: boolean
+  is_active?: boolean
+  location?: string
+  image_url?: string
+  notes?: string
 }
 
 // Validate and transform CSV row data
@@ -306,6 +321,21 @@ export async function POST(request: NextRequest) {
         supplier_id: string | null
         lead_time_days: number | null
         unit_cost: number | null
+        store_id?: string | null
+        category_id?: string | null
+        barcode?: string | null
+        description?: string | null
+        brand?: string | null
+        unit_of_measure?: string | null
+        reorder_point?: number | null
+        reorder_quantity?: number | null
+        max_stock?: number | null
+        selling_price?: number | null
+        tax_exempt?: boolean | null
+        is_active?: boolean | null
+        location?: string | null
+        image_url?: string | null
+        notes?: string | null
       }> = []
       const salesData: Array<{
         user_id: string
@@ -336,7 +366,30 @@ export async function POST(request: NextRequest) {
         }
         
         // Prepare inventory item
-        const inventoryItem = {
+        const inventoryItem: {
+          user_id: string
+          sku: string
+          name: string
+          current_stock: number
+          supplier_id: string | null
+          lead_time_days: number | null
+          unit_cost: number | null
+          store_id?: string | null
+          category_id?: string | null
+          barcode?: string | null
+          description?: string | null
+          brand?: string | null
+          unit_of_measure?: string | null
+          reorder_point?: number | null
+          reorder_quantity?: number | null
+          max_stock?: number | null
+          selling_price?: number | null
+          tax_exempt?: boolean | null
+          is_active?: boolean | null
+          location?: string | null
+          image_url?: string | null
+          notes?: string | null
+        } = {
           user_id: (user as User).id,
           sku: row.sku,
           name: row.item_name,
@@ -345,6 +398,24 @@ export async function POST(request: NextRequest) {
           lead_time_days: row.lead_time_days || null,
           unit_cost: row.unit_cost || null
         }
+        
+        // Add optional new fields if present in CSV
+        if (row.store_id) inventoryItem.store_id = row.store_id
+        if (row.category_id) inventoryItem.category_id = row.category_id
+        if (row.barcode) inventoryItem.barcode = row.barcode
+        if (row.description) inventoryItem.description = row.description
+        if (row.brand) inventoryItem.brand = row.brand
+        if (row.unit_of_measure) inventoryItem.unit_of_measure = row.unit_of_measure
+        if (row.reorder_point !== undefined) inventoryItem.reorder_point = row.reorder_point
+        if (row.reorder_quantity !== undefined) inventoryItem.reorder_quantity = row.reorder_quantity
+        if (row.max_stock !== undefined) inventoryItem.max_stock = row.max_stock
+        if (row.selling_price !== undefined) inventoryItem.selling_price = row.selling_price
+        if (row.tax_exempt !== undefined) inventoryItem.tax_exempt = row.tax_exempt
+        if (row.is_active !== undefined) inventoryItem.is_active = row.is_active
+        if (row.location) inventoryItem.location = row.location
+        if (row.image_url) inventoryItem.image_url = row.image_url
+        if (row.notes) inventoryItem.notes = row.notes
+        
         inventoryItems.push(inventoryItem)
         
         // Prepare sales data if provided
@@ -374,9 +445,18 @@ export async function POST(request: NextRequest) {
       
       // Insert inventory items
       if (inventoryItems.length > 0) {
+        // Ensure store_id is set (even if null) for proper unique constraint handling
+        const itemsWithStoreId = inventoryItems.map(item => ({
+          ...item,
+          store_id: item.store_id || null
+        }))
+        
         const { error: inventoryError } = await supabase
           .from('inventory_items')
-          .upsert(inventoryItems, { onConflict: 'user_id,sku' })
+          .upsert(itemsWithStoreId, { 
+            onConflict: 'user_id,sku',
+            ignoreDuplicates: false 
+          })
         
         if (inventoryError) {
           console.error('Error inserting inventory items:', inventoryError)

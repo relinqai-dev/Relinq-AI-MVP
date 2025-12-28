@@ -8,8 +8,18 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { reorderService } from '@/lib/services/reorder-service'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   try {
+    // Validate environment variables before creating client
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      return NextResponse.json(
+        { success: false, error: 'Supabase configuration missing' },
+        { status: 500 }
+      )
+    }
+
     const supabase = await createClient()
     
     // Get authenticated user

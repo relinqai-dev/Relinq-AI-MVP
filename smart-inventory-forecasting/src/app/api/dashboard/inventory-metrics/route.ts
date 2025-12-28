@@ -4,9 +4,13 @@
  * Requirements: 4.5 - Business impact prioritization
  */
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { InventoryMetrics } from '@/types/business'
+
+// Threshold constants for stock status
+const LOW_STOCK_THRESHOLD = 10
+const REORDER_THRESHOLD = 20
 
 export async function GET() {
   try {
@@ -21,40 +25,58 @@ export async function GET() {
       )
     }
 
-    // Mock data for now - in real implementation, this would query the database
-    const mockMetrics: InventoryMetrics = {
-      total_items: 245,
-      low_stock_items: 12,
-      out_of_stock_items: 3,
-      items_needing_reorder: 18,
-      total_inventory_value: 45678.90
-    }
-
-    // In a real implementation, you would query like this:
-    /*
+    // Fetch all inventory items for the user
     const { data: inventoryData, error } = await supabase
       .from('inventory_items')
       .select('current_stock, unit_cost')
       .eq('user_id', user.id)
 
     if (error) {
+      console.error('Error querying inventory:', error)
       throw error
     }
 
+    // If no data, return zero metrics
+    if (!inventoryData || inventoryData.length === 0) {
+      const emptyMetrics: InventoryMetrics = {
+        total_items: 0,
+        low_stock_items: 0,
+        out_of_stock_items: 0,
+        items_needing_reorder: 0,
+        total_inventory_value: 0
+      }
+      return NextResponse.json({
+        success: true,
+        data: emptyMetrics
+      })
+    }
+
+    // Type for inventory data items
+    interface InventoryDataItem {
+      current_stock: number | null
+      unit_cost: number | null
+    }
+
+    // Calculate real metrics from database
     const metrics: InventoryMetrics = {
       total_items: inventoryData.length,
-      low_stock_items: inventoryData.filter(item => item.current_stock < 10).length,
-      out_of_stock_items: inventoryData.filter(item => item.current_stock === 0).length,
-      items_needing_reorder: inventoryData.filter(item => item.current_stock < 20).length,
-      total_inventory_value: inventoryData.reduce((sum, item) => 
-        sum + (item.current_stock * item.unit_cost), 0
+      low_stock_items: inventoryData.filter((item: InventoryDataItem) => 
+        (item.current_stock ?? 0) > 0 && (item.current_stock ?? 0) < LOW_STOCK_THRESHOLD
+      ).length,
+      out_of_stock_items: inventoryData.filter((item: InventoryDataItem) => 
+        (item.current_stock ?? 0) === 0
+      ).length,
+      items_needing_reorder: inventoryData.filter((item: InventoryDataItem) => 
+        (item.current_stock ?? 0) < REORDER_THRESHOLD
+      ).length,
+      total_inventory_value: inventoryData.reduce((sum: number, item: InventoryDataItem) => 
+        sum + ((item.current_stock ?? 0) * (item.unit_cost ?? 0)), 0
       )
     }
-    */
 
     return NextResponse.json({
       success: true,
-      data: mockMetrics
+      data: metrics
     })
 
   } catch (error) {

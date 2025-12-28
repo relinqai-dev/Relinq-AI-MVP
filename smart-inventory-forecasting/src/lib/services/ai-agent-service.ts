@@ -25,18 +25,21 @@ export interface PriorityFactors {
 }
 
 export class AIAgentService {
-  private openai: OpenAI
+  private openai: OpenAI | null = null
   private model: string = 'gpt-4o-mini' // Cost-effective model for recommendations
 
-  constructor() {
-    const apiKey = process.env.OPENAI_API_KEY
-    if (!apiKey) {
-      throw new Error('OPENAI_API_KEY environment variable is required')
+  private getOpenAIClient(): OpenAI {
+    if (!this.openai) {
+      const apiKey = process.env.OPENAI_API_KEY
+      if (!apiKey) {
+        throw new Error('OPENAI_API_KEY environment variable is required')
+      }
+      
+      this.openai = new OpenAI({
+        apiKey: apiKey,
+      })
     }
-    
-    this.openai = new OpenAI({
-      apiKey: apiKey,
-    })
+    return this.openai
   }
 
   /**
@@ -108,7 +111,7 @@ export class AIAgentService {
     try {
       const prompt = this.buildRecommendationPrompt(context)
       
-      const completion = await this.openai.chat.completions.create({
+      const completion = await this.getOpenAIClient().chat.completions.create({
         model: this.model,
         messages: [
           {
@@ -382,7 +385,7 @@ Keep response under 150 words, be specific and actionable.
    */
   async testConnection(): Promise<boolean> {
     try {
-      const completion = await this.openai.chat.completions.create({
+      const completion = await this.getOpenAIClient().chat.completions.create({
         model: this.model,
         messages: [{ role: 'user', content: 'Test connection' }],
         max_tokens: 5

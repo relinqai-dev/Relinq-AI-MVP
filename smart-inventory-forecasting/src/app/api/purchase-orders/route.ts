@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
     // Parse request body
     const body = await request.json()
-    const { supplier_id, items } = body
+    const { supplier_id, items, store_id, expected_delivery_date, notes } = body
 
     if (!supplier_id || !items || !Array.isArray(items)) {
       return NextResponse.json(
@@ -44,7 +44,10 @@ export async function POST(request: NextRequest) {
     // Generate purchase order
     const result = await poGenerationService.generatePurchaseOrder(user.id, {
       supplier_id,
-      items
+      items,
+      store_id,
+      expected_delivery_date,
+      notes
     })
 
     if (!result.success) {

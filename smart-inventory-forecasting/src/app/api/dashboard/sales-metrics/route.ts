@@ -4,9 +4,16 @@
  * Requirements: 4.5 - Business impact prioritization
  */
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { SalesMetrics } from '@/types/business'
+
+interface SalesRow {
+  sku: string
+  item_name: string | null
+  quantity_sold: number
+  unit_price: number | null
+}
 
 export async function GET() {
   try {
@@ -21,45 +28,21 @@ export async function GET() {
       )
     }
 
-    // Mock data for now - in real implementation, this would query the database
-    const mockMetrics: SalesMetrics = {
-      total_sales_7_days: 12450.75,
-      total_sales_30_days: 48920.30,
-      top_selling_items: [
-        {
-          sku: 'WIDGET-001',
-          name: 'Premium Widget',
-          quantity_sold: 45,
-          revenue: 2250.00
-        },
-        {
-          sku: 'GADGET-002',
-          name: 'Smart Gadget Pro',
-          quantity_sold: 32,
-          revenue: 1920.00
-        },
-        {
-          sku: 'TOOL-003',
-          name: 'Multi-Tool Deluxe',
-          quantity_sold: 28,
-          revenue: 1680.00
-        }
-      ],
-      sales_trend: 'increasing'
-    }
-
-    // In a real implementation, you would query like this:
-    /*
-    const sevenDaysAgo = new Date()
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+    // Calculate date ranges
+    const now = new Date()
+    const sevenDaysAgo = new Date(now)
+    sevenDaysAgo.setDate(now.getDate() - 7)
     
-    const thirtyDaysAgo = new Date()
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+    const thirtyDaysAgo = new Date(now)
+    thirtyDaysAgo.setDate(now.getDate() - 30)
+    
+    const fourteenDaysAgo = new Date(now)
+    fourteenDaysAgo.setDate(now.getDate() - 14)
 
     // Get 7-day sales
     const { data: sales7Days, error: sales7Error } = await supabase
       .from('sales_data')
-      .select('quantity_sold, unit_price')
+      .select('sku, item_name, quantity_sold, unit_price')
       .eq('user_id', user.id)
       .gte('sale_date', sevenDaysAgo.toISOString().split('T')[0])
 
@@ -70,41 +53,91 @@ export async function GET() {
       .eq('user_id', user.id)
       .gte('sale_date', thirtyDaysAgo.toISOString().split('T')[0])
 
-    // Get top selling items
-    const { data: topItems, error: topItemsError } = await supabase
+    // Get previous 7 days (8-14 days ago) for trend comparison
+    const { data: salesPrevWeek, error: salesPrevError } = await supabase
       .from('sales_data')
-      .select('sku, quantity_sold, unit_price, inventory_items(name)')
+      .select('quantity_sold, unit_price')
       .eq('user_id', user.id)
-      .gte('sale_date', sevenDaysAgo.toISOString().split('T')[0])
-      .order('quantity_sold', { ascending: false })
-      .limit(5)
+      .gte('sale_date', fourteenDaysAgo.toISOString().split('T')[0])
+      .lt('sale_date', sevenDaysAgo.toISOString().split('T')[0])
 
-    if (sales7Error || sales30Error || topItemsError) {
+    if (sales7Error || sales30Error || salesPrevError) {
+      console.error('Sales query error:', { sales7Error, sales30Error, salesPrevError })
       throw new Error('Database query failed')
     }
 
-    const total7Days = sales7Days?.reduce((sum, sale) => 
-      sum + (sale.quantity_sold * sale.unit_price), 0) || 0
+    // If no data, return empty metrics
+    if (!sales7Days || sales7Days.length === 0) {
+      const emptyMetrics: SalesMetrics = {
+        total_sales_7_days: 0,
+        total_sales_30_days: 0,
+        top_selling_items: [],
+        sales_trend: 'stable'
+      }
+      return NextResponse.json({
+        success: true,
+        data: emptyMetrics
+      })
+    }
+
+    // Calculate 7-day total
+    const total7Days = sales7Days.reduce((sum: number, sale: SalesRow) => 
+      sum + ((sale.quantity_sold || 0) * (sale.unit_price || 0)), 0)
     
-    const total30Days = sales30Days?.reduce((sum, sale) => 
-      sum + (sale.quantity_sold * sale.unit_price), 0) || 0
+    // Calculate 30-day total
+    const total30Days = (sales30Days || []).reduce((sum: number, sale: { quantity_sold: number; unit_price: number | null }) => 
+      sum + ((sale.quantity_sold || 0) * (sale.unit_price || 0)), 0)
+
+    // Calculate previous week total for trend
+    const totalPrevWeek = (salesPrevWeek || []).reduce((sum: number, sale: { quantity_sold: number; unit_price: number | null }) => 
+      sum + ((sale.quantity_sold || 0) * (sale.unit_price || 0)), 0)
+
+    // Aggregate sales by SKU for top selling items
+    const salesBySku = sales7Days.reduce((acc: Record<string, { sku: string; name: string; quantity: number; revenue: number }>, sale: SalesRow) => {
+      if (!acc[sale.sku]) {
+        acc[sale.sku] = {
+          sku: sale.sku,
+          name: sale.item_name || 'Unknown',
+          quantity: 0,
+          revenue: 0
+        }
+      }
+      acc[sale.sku].quantity += sale.quantity_sold || 0
+      acc[sale.sku].revenue += (sale.quantity_sold || 0) * (sale.unit_price || 0)
+      return acc
+    }, {} as Record<string, { sku: string; name: string; quantity: number; revenue: number }>)
+
+    // Convert to array and sort by quantity sold
+    const topSellingItems = Object.values(salesBySku)
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 5)
+      .map(item => ({
+        sku: item.sku,
+        name: item.name,
+        quantity_sold: item.quantity,
+        revenue: item.revenue
+      }))
+
+    // Determine sales trend
+    let salesTrend: 'increasing' | 'decreasing' | 'stable' = 'stable'
+    if (totalPrevWeek > 0) {
+      const changePercent = ((total7Days - totalPrevWeek) / totalPrevWeek) * 100
+      if (changePercent > 10) salesTrend = 'increasing'
+      else if (changePercent < -10) salesTrend = 'decreasing'
+    } else if (total7Days > 0) {
+      salesTrend = 'increasing'
+    }
 
     const metrics: SalesMetrics = {
-      total_sales_7_days: total7Days,
-      total_sales_30_days: total30Days,
-      top_selling_items: topItems?.map(item => ({
-        sku: item.sku,
-        name: item.inventory_items?.name || 'Unknown',
-        quantity_sold: item.quantity_sold,
-        revenue: item.quantity_sold * item.unit_price
-      })) || [],
-      sales_trend: total7Days > (total30Days / 4) ? 'increasing' : 'decreasing'
+      total_sales_7_days: Math.round(total7Days * 100) / 100,
+      total_sales_30_days: Math.round(total30Days * 100) / 100,
+      top_selling_items: topSellingItems,
+      sales_trend: salesTrend
     }
-    */
 
     return NextResponse.json({
       success: true,
-      data: mockMetrics
+      data: metrics
     })
 
   } catch (error) {

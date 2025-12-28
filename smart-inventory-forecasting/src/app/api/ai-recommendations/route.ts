@@ -6,7 +6,8 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { AIAgentService, RecommendationContext } from '@/lib/services/ai-agent-service'
+import { RecommendationContext } from '@/lib/services/ai-agent-service'
+import { getAIAgentService } from '@/lib/services'
 import { forecastsRepository } from '@/lib/database/forecasts-repository'
 import { inventoryRepository } from '@/lib/database/inventory-repository'
 import { suppliersRepository } from '@/lib/database/suppliers-repository'
@@ -94,8 +95,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Generate AI recommendations
-    const aiAgentService = new AIAgentService()
-    const todoList = await aiAgentService.generateDailyTodoList(user.id, contexts)
+    const todoList = await getAIAgentService().generateDailyTodoList(user.id, contexts)
 
     return NextResponse.json({
       success: true,
@@ -170,8 +170,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Generate single recommendation
-    const aiAgentService = new AIAgentService()
-    const recommendation = await aiAgentService.generateRecommendation(context)
+    const recommendation = await getAIAgentService().generateRecommendation(context)
 
     return NextResponse.json({
       success: true,

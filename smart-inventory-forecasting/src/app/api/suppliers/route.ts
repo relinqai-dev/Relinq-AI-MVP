@@ -46,7 +46,20 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, contact_email, contact_phone, address, lead_time_days } = body;
+    const { 
+      name, 
+      contact_email, 
+      contact_phone, 
+      address, 
+      lead_time_days,
+      account_number,
+      payment_terms,
+      tax_id,
+      website,
+      notes,
+      is_active,
+      supplier_type
+    } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json(
@@ -61,7 +74,14 @@ export async function POST(request: NextRequest) {
       contact_email: contact_email?.trim() || undefined,
       contact_phone: contact_phone?.trim() || undefined,
       address: address?.trim() || undefined,
-      lead_time_days: lead_time_days || 7
+      lead_time_days: lead_time_days || 7,
+      account_number: account_number?.trim() || undefined,
+      payment_terms: payment_terms?.trim() || undefined,
+      tax_id: tax_id?.trim() || undefined,
+      website: website?.trim() || undefined,
+      notes: notes?.trim() || undefined,
+      is_active: is_active !== undefined ? is_active : undefined,
+      supplier_type: supplier_type || undefined
     }, (user as User).id);
 
     return NextResponse.json(result);

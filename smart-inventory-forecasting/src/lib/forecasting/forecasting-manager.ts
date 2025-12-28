@@ -312,7 +312,7 @@ export class ForecastingManager {
     dayOfWeek?: number // 0-6 for weekly (0 = Sunday)
   }): void {
     // Implementation for scheduled forecasting
-    console.log('Auto forecast scheduled:', schedule)
+    // Auto forecast scheduled
   }
 
   /**
