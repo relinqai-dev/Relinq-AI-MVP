@@ -75,7 +75,20 @@ export async function PATCH(
     }
 
     const body = await request.json()
-    const { contact_email, contact_phone, address, name, lead_time_days } = body
+    const { 
+      contact_email, 
+      contact_phone, 
+      address, 
+      name, 
+      lead_time_days,
+      account_number,
+      payment_terms,
+      tax_id,
+      website,
+      notes,
+      is_active,
+      supplier_type
+    } = body
 
     // Build update object
     const updates: Record<string, unknown> = {}
@@ -84,6 +97,13 @@ export async function PATCH(
     if (address !== undefined) updates.address = address
     if (name !== undefined) updates.name = name
     if (lead_time_days !== undefined) updates.lead_time_days = lead_time_days
+    if (account_number !== undefined) updates.account_number = account_number
+    if (payment_terms !== undefined) updates.payment_terms = payment_terms
+    if (tax_id !== undefined) updates.tax_id = tax_id
+    if (website !== undefined) updates.website = website
+    if (notes !== undefined) updates.notes = notes
+    if (is_active !== undefined) updates.is_active = is_active
+    if (supplier_type !== undefined) updates.supplier_type = supplier_type
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json(

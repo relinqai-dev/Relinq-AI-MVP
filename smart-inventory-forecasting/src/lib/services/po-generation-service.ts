@@ -22,6 +22,9 @@ export interface GeneratePORequest {
     sku: string
     quantity: number
   }>
+  store_id?: string
+  expected_delivery_date?: string
+  notes?: string
 }
 
 export interface GeneratePOResult {
@@ -101,7 +104,11 @@ export class POGenerationService {
         supplier_id: request.supplier_id,
         po_number: poNumber,
         total_amount: totalAmount,
-        status: 'draft'
+        status: 'draft',
+        store_id: request.store_id,
+        expected_delivery_date: request.expected_delivery_date,
+        notes: request.notes,
+        created_by: userId
       })
 
       if (!po) {

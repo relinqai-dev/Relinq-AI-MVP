@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getHealthStatus } from '@/lib/monitoring';
 
+// Force dynamic rendering for health checks
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 /**
  * Health check endpoint for monitoring

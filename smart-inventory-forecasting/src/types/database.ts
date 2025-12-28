@@ -6,6 +6,17 @@ export interface Store {
   user_id: string
   name: string
   address?: string
+  store_type?: 'retail' | 'gas_station' | 'convenience_store' | 'hybrid'
+  phone?: string
+  email?: string
+  city?: string
+  state?: string
+  zip_code?: string
+  country?: string
+  timezone?: string
+  is_active?: boolean
+  tax_rate?: number
+  currency?: string
   created_at: string
   updated_at: string
 }
@@ -18,6 +29,13 @@ export interface Supplier {
   contact_phone?: string
   address?: string
   lead_time_days: number
+  account_number?: string
+  payment_terms?: string
+  tax_id?: string
+  website?: string
+  notes?: string
+  is_active?: boolean
+  supplier_type?: 'general' | 'fuel' | 'food' | 'beverage' | 'tobacco' | 'other'
   created_at: string
   updated_at: string
 }
@@ -42,6 +60,21 @@ export interface InventoryItem {
   supplier_id?: string
   lead_time_days?: number
   unit_cost?: number
+  store_id?: string
+  category_id?: string
+  barcode?: string
+  description?: string
+  brand?: string
+  unit_of_measure?: 'unit' | 'case' | 'pack' | 'box' | 'gallon' | 'liter' | 'pound' | 'kg'
+  reorder_point?: number
+  reorder_quantity?: number
+  max_stock?: number
+  selling_price?: number
+  tax_exempt?: boolean
+  is_active?: boolean
+  location?: string
+  image_url?: string
+  notes?: string
   created_at: string
   updated_at: string
 }
@@ -94,6 +127,11 @@ export interface PurchaseOrder {
   email_draft?: string
   generated_at: string
   sent_at?: string
+  store_id?: string
+  expected_delivery_date?: string
+  received_date?: string
+  notes?: string
+  created_by?: string
   created_at: string
   updated_at: string
 }
@@ -113,6 +151,17 @@ export interface PurchaseOrderItem {
 export interface CreateStore {
   name: string
   address?: string
+  store_type?: 'retail' | 'gas_station' | 'convenience_store' | 'hybrid'
+  phone?: string
+  email?: string
+  city?: string
+  state?: string
+  zip_code?: string
+  country?: string
+  timezone?: string
+  is_active?: boolean
+  tax_rate?: number
+  currency?: string
 }
 
 export interface CreateSupplier {
@@ -121,6 +170,13 @@ export interface CreateSupplier {
   contact_phone?: string
   address?: string
   lead_time_days?: number
+  account_number?: string
+  payment_terms?: string
+  tax_id?: string
+  website?: string
+  notes?: string
+  is_active?: boolean
+  supplier_type?: 'general' | 'fuel' | 'food' | 'beverage' | 'tobacco' | 'other'
 }
 
 export interface CreatePOSConnection {
@@ -135,6 +191,21 @@ export interface CreateInventoryItem {
   supplier_id?: string
   lead_time_days?: number
   unit_cost?: number
+  store_id?: string
+  category_id?: string
+  barcode?: string
+  description?: string
+  brand?: string
+  unit_of_measure?: 'unit' | 'case' | 'pack' | 'box' | 'gallon' | 'liter' | 'pound' | 'kg'
+  reorder_point?: number
+  reorder_quantity?: number
+  max_stock?: number
+  selling_price?: number
+  tax_exempt?: boolean
+  is_active?: boolean
+  location?: string
+  image_url?: string
+  notes?: string
 }
 
 export interface CreateSalesData {
@@ -170,6 +241,11 @@ export interface CreatePurchaseOrder {
   total_amount?: number
   status?: 'draft' | 'sent' | 'confirmed' | 'received'
   email_draft?: string
+  store_id?: string
+  expected_delivery_date?: string
+  received_date?: string
+  notes?: string
+  created_by?: string
 }
 
 export interface CreatePurchaseOrderItem {

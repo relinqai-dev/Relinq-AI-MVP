@@ -35,15 +35,34 @@ export async function POST(request: NextRequest) {
       .eq('user_id', (user as User).id)
       .single()
 
+    const storeData: Partial<CreateStore> = {
+      name: body.name.trim(),
+      address: body.address?.trim() || undefined,
+      store_type: body.store_type,
+      phone: body.phone?.trim() || undefined,
+      email: body.email?.trim() || undefined,
+      city: body.city?.trim() || undefined,
+      state: body.state?.trim() || undefined,
+      zip_code: body.zip_code?.trim() || undefined,
+      country: body.country?.trim() || undefined,
+      timezone: body.timezone || undefined,
+      is_active: body.is_active !== undefined ? body.is_active : undefined,
+      tax_rate: body.tax_rate,
+      currency: body.currency || undefined
+    }
+
+    // Remove undefined values
+    Object.keys(storeData).forEach(key => {
+      if (storeData[key as keyof CreateStore] === undefined) {
+        delete storeData[key as keyof CreateStore]
+      }
+    })
+
     if (existingStore) {
       // Update existing store
       const { data: store, error } = await supabase
         .from('stores')
-        .update({
-          name: body.name.trim(),
-          address: body.address?.trim() || null,
-          updated_at: new Date().toISOString()
-        })
+        .update(storeData)
         .eq('user_id', (user as User).id)
         .select()
         .single()
@@ -63,8 +82,7 @@ export async function POST(request: NextRequest) {
         .from('stores')
         .insert({
           user_id: (user as User).id,
-          name: body.name.trim(),
-          address: body.address?.trim() || null
+          ...storeData
         })
         .select()
         .single()

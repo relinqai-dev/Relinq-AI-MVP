@@ -17,6 +17,12 @@ interface VendorFormData {
   contactPhone: string;
   address: string;
   leadTimeDays: number;
+  accountNumber: string;
+  paymentTerms: string;
+  taxId: string;
+  website: string;
+  notes: string;
+  supplierType: 'general' | 'fuel' | 'food' | 'beverage' | 'tobacco' | 'other';
 }
 
 export default function NewVendorClient() {
@@ -29,6 +35,12 @@ export default function NewVendorClient() {
     contactPhone: '',
     address: '',
     leadTimeDays: 7,
+    accountNumber: '',
+    paymentTerms: '',
+    taxId: '',
+    website: '',
+    notes: '',
+    supplierType: 'general',
   });
 
   const handleInputChange = (field: keyof VendorFormData, value: string | number) => {
@@ -53,10 +65,16 @@ export default function NewVendorClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: formData.name.trim(),
-          contact_email: formData.contactEmail.trim() || null,
-          contact_phone: formData.contactPhone.trim() || null,
-          address: formData.address.trim() || null,
+          contact_email: formData.contactEmail.trim() || undefined,
+          contact_phone: formData.contactPhone.trim() || undefined,
+          address: formData.address.trim() || undefined,
           lead_time_days: formData.leadTimeDays,
+          account_number: formData.accountNumber.trim() || undefined,
+          payment_terms: formData.paymentTerms.trim() || undefined,
+          tax_id: formData.taxId.trim() || undefined,
+          website: formData.website.trim() || undefined,
+          notes: formData.notes.trim() || undefined,
+          supplier_type: formData.supplierType,
         }),
       });
 
@@ -171,6 +189,86 @@ export default function NewVendorClient() {
                     <p className="text-sm text-slate-500">
                       Average number of days for delivery from this vendor
                     </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="accountNumber">Account Number</Label>
+                      <Input
+                        id="accountNumber"
+                        placeholder="Vendor account number"
+                        value={formData.accountNumber}
+                        onChange={(e) => handleInputChange('accountNumber', e.target.value)}
+                        disabled={loading}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="paymentTerms">Payment Terms</Label>
+                      <Input
+                        id="paymentTerms"
+                        placeholder="e.g., Net 30, COD"
+                        value={formData.paymentTerms}
+                        onChange={(e) => handleInputChange('paymentTerms', e.target.value)}
+                        disabled={loading}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="taxId">Tax ID</Label>
+                      <Input
+                        id="taxId"
+                        placeholder="EIN or Tax ID"
+                        value={formData.taxId}
+                        onChange={(e) => handleInputChange('taxId', e.target.value)}
+                        disabled={loading}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="website">Website</Label>
+                      <Input
+                        id="website"
+                        type="url"
+                        placeholder="https://vendor.com"
+                        value={formData.website}
+                        onChange={(e) => handleInputChange('website', e.target.value)}
+                        disabled={loading}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="supplierType">Supplier Type</Label>
+                    <select
+                      id="supplierType"
+                      value={formData.supplierType}
+                      onChange={(e) => handleInputChange('supplierType', e.target.value as VendorFormData['supplierType'])}
+                      disabled={loading}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value="general">General</option>
+                      <option value="fuel">Fuel</option>
+                      <option value="food">Food</option>
+                      <option value="beverage">Beverage</option>
+                      <option value="tobacco">Tobacco</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="notes">Notes</Label>
+                    <textarea
+                      id="notes"
+                      placeholder="Additional notes about this vendor"
+                      value={formData.notes}
+                      onChange={(e) => handleInputChange('notes', e.target.value)}
+                      disabled={loading}
+                      rows={3}
+                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    />
                   </div>
 
                   <div className="flex justify-end gap-3 pt-4">

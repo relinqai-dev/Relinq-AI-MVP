@@ -228,8 +228,21 @@ export async function getHealthStatus(): Promise<HealthStatus> {
 
 async function checkDatabase(): Promise<boolean> {
   try {
-    // Simple check - verify Supabase URL is configured
-    return !!process.env.NEXT_PUBLIC_SUPABASE_URL;
+    // Verify Supabase URL is configured
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || 
+        process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      return false;
+    }
+
+    // Actually test database connection
+    const { createClient } = await import('@/lib/supabase/server');
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from('inventory_items')
+      .select('id')
+      .limit(1);
+    
+    return !error;
   } catch {
     return false;
   }
