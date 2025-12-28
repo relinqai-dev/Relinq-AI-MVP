@@ -137,7 +137,7 @@ export function ForecastingProvider({ children }: { children: React.ReactNode })
   // Configuration
   const updateConfig = useCallback((config: Partial<ForecastingState['config']>) => {
     // Implementation for updating configuration
-    console.log('Updating config:', config)
+    // Updating config
   }, [])
 
   // Scheduling
@@ -153,7 +153,7 @@ export function ForecastingProvider({ children }: { children: React.ReactNode })
   // Cache management
   const clearCache = useCallback(() => {
     // Implementation for clearing cache
-    console.log('Clearing cache')
+    // Clearing cache
   }, [])
 
   const refreshData = useCallback(async () => {

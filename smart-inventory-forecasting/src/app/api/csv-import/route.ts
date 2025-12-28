@@ -44,6 +44,21 @@ interface ValidatedRowData {
   lead_time_days?: number
   unit_cost?: number
   user_id?: string
+  store_id?: string
+  category_id?: string
+  barcode?: string
+  description?: string
+  brand?: string
+  unit_of_measure?: string
+  reorder_point?: number
+  reorder_quantity?: number
+  max_stock?: number
+  selling_price?: number
+  tax_exempt?: boolean
+  is_active?: boolean
+  location?: string
+  image_url?: string
+  notes?: string
 }
 
 // Validate and transform CSV row data
@@ -351,7 +366,30 @@ export async function POST(request: NextRequest) {
         }
         
         // Prepare inventory item
-        const inventoryItem: any = {
+        const inventoryItem: {
+          user_id: string
+          sku: string
+          name: string
+          current_stock: number
+          supplier_id: string | null
+          lead_time_days: number | null
+          unit_cost: number | null
+          store_id?: string | null
+          category_id?: string | null
+          barcode?: string | null
+          description?: string | null
+          brand?: string | null
+          unit_of_measure?: string | null
+          reorder_point?: number | null
+          reorder_quantity?: number | null
+          max_stock?: number | null
+          selling_price?: number | null
+          tax_exempt?: boolean | null
+          is_active?: boolean | null
+          location?: string | null
+          image_url?: string | null
+          notes?: string | null
+        } = {
           user_id: (user as User).id,
           sku: row.sku,
           name: row.item_name,

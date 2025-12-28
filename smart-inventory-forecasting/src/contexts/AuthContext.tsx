@@ -50,7 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: { message: error.message } }
       }
       
-      console.log('Login successful:', data)
+      // Login successful
       return { error: undefined }
     } catch (err) {
       console.error('Login exception:', err)
@@ -89,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: { message: error.message } }
       }
       
-      console.log('Signup successful:', data)
+      // Signup successful
       return { error: undefined }
     } catch (err) {
       console.error('Signup exception:', err)
